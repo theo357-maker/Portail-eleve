@@ -1,0 +1,2479 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>hybrilink - Gestion de Commerce</title>
+  
+  <!-- PWA Meta Tags -->
+  <meta name="application-name" content="TheoVêt">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TheoVêt">
+  <meta name="description" content="Solution complète de gestion de commerce de vêtements">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="msapplication-TileColor" content="#3498db">
+  <meta name="msapplication-tap-highlight" content="no">
+  <meta name="theme-color" content="#3498db">
+
+  <!-- Apple Touch Icons -->
+  <link rel="apple-touch-icon" href="icon-192x192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192x192.png">
+  <link rel="apple-touch-icon" sizes="72x72" href="icon-72x72.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167x167.png">
+
+  <!-- Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Styles et Bibliothèques -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+
+    <style>
+        :root {
+            --primary: #3498db; --secondary: #2c3e50; --success: #27ae60;
+            --danger: #e74c3c; --warning: #f39c12; --info: #1abc9c;
+            --light: #ecf0f1; --dark: #34495e;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f5f6fa; }
+        .hidden { display: none !important; }
+
+        /* --- Styles Communs --- */
+        .login-overlay { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: rgba(0,0,0,0.7); 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            z-index: 2000; 
+        }
+        .login-card { 
+            background: white; 
+            padding: 3rem; 
+            border-radius: 10px; 
+            width: 90%; 
+            max-width: 400px; 
+            text-align: center; 
+        }
+        .app-container { display: flex; min-height: 100vh; }
+        .sidebar { 
+            width: 250px; 
+            background: white; 
+            box-shadow: 2px 0 10px rgba(0,0,0,0.08); 
+            flex-shrink: 0;
+            position: fixed;
+            height: 100vh;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+        .sidebar.collapsed {
+            transform: translateX(-100%);
+        }
+        .nav-menu { list-style: none; padding: 1rem 0; margin: 0; }
+        .nav-menu li { position: relative; }
+        .nav-menu li a { 
+            display: flex; 
+            align-items: center; 
+            gap: 12px; 
+            padding: 14px 20px; 
+            color: var(--dark); 
+            text-decoration: none; 
+            font-weight: 500; 
+            position: relative;
+        }
+        .nav-menu li a.active, .nav-menu li a:hover { background: #eaf5fc; color: var(--primary); }
+        .main-content { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column;
+            margin-left: 250px;
+            transition: margin-left 0.3s ease;
+        }
+        .main-content.full-width {
+            margin-left: 0;
+        }
+        .app-header { 
+            background: white; 
+            padding: 1rem 2rem; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            border-bottom: 1px solid #eee; 
+        }
+        .menu-toggle {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            color: var(--dark);
+            cursor: pointer;
+        }
+        .content-area { padding: 2rem; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: 500; color: white; }
+        .btn-primary { background: var(--primary); }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        .btn-warning { background: var(--warning); }
+        .btn-info { background: var(--info); }
+        .form-control { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+        .card { background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
+        .profile-card { display: flex; align-items: center; gap: 1.5rem; }
+        .profile-avatar { 
+            width: 80px; 
+            height: 80px; 
+            border-radius: 50%; 
+            background: var(--primary); 
+            color: white; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 2rem; 
+            overflow: hidden;
+        }
+        .profile-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .student-photo-header {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--primary);
+        }
+        .photo-placeholder-header {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; }
+        .stat-card { text-align: center; }
+        .stat-card h3 { font-size: 1rem; color: #555; margin-bottom: 0.5rem; }
+        .stat-card span { font-size: 2rem; font-weight: bold; color: var(--dark); }
+        .grade-excellent { color: var(--success); }
+        .grade-good { color: var(--info); }
+        .grade-average { color: var(--warning); }
+        .grade-poor { color: var(--danger); }
+        .grade-red { background-color: #ffebee; color: #c62828; font-weight: bold; }
+        .grade-green { background-color: #e8f5e8; color: #2e7d32; font-weight: bold; }
+        .alert { padding: 1rem; border-radius: 5px; margin-bottom: 1rem; }
+        .alert-success { background: #d4edda; color: #155724; }
+        .alert-error { background: #f8d7da; color: #721c24; }
+        .alert-info { background: #d1ecf1; color: #0c5460; }
+        .tabs { display: flex; border-bottom: 1px solid #ddd; margin-bottom: 1.5rem; }
+        .tab { padding: 10px 20px; cursor: pointer; border-bottom: 2px solid transparent; }
+        .tab.active { border-bottom: 2px solid var(--primary); color: var(--primary); font-weight: 500; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background-color: #f8f9fa; font-weight: 600; }
+        tr:hover { background-color: #f8f9fa; }
+        .homework-card { 
+            border-left: 4px solid var(--info); 
+            margin-bottom: 1rem; 
+            padding: 1.5rem;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .homework-overdue { border-left-color: var(--danger); }
+        .homework-urgent { border-left-color: var(--warning); }
+        .homework-completed { border-left-color: var(--success); opacity: 0.8; }
+        .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+        .loading { text-align: center; padding: 2rem; color: #666; }
+        .homework-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+        .homework-status { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 500; margin-left: 10px; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-completed { background: #d4edda; color: #155724; }
+        .status-overdue { background: #f8d7da; color: #721c24; }
+        
+        /* --- Styles pour les horaires de classe --- */
+        .class-schedule-table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        .class-schedule-table th, .class-schedule-table td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        .class-schedule-table th { background-color: var(--primary); color: white; font-weight: 600; }
+        .class-schedule-table .hour-header { background-color: var(--info); color: white; }
+        .class-schedule-table .day-header { background-color: var(--warning); color: white; }
+        .schedule-controls { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .schedule-selector { background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
+        .no-schedule { text-align: center; padding: 2rem; color: #666; }
+        .schedule-info { background: #e8f4fd; padding: 1rem; border-radius: 5px; margin-bottom: 1rem; }
+        .timetable-section { margin-bottom: 2rem; }
+        .timetable-section:last-child { margin-bottom: 0; }
+        
+        /* --- Filtres pour les devoirs --- */
+        .homework-filters { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .filter-btn { 
+            padding: 8px 16px; 
+            border: 1px solid #ddd; 
+            background: white; 
+            border-radius: 5px; 
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .filter-btn.active { 
+            background: var(--primary); 
+            color: white; 
+            border-color: var(--primary);
+        }
+        .filter-btn:hover {
+            background: #eaf5fc;
+            border-color: var(--primary);
+        }
+
+        /* --- Styles AJOUTÉS pour les nouveaux devoirs --- */
+        .homework-list { margin-top: 1.5rem; }
+        .homework-item { 
+            border-left: 4px solid var(--info); 
+            margin-bottom: 1rem; 
+            padding: 1.5rem; 
+            background: white; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .homework-item.overdue { border-left-color: var(--danger); }
+        .homework-item.due-soon { border-left-color: var(--warning); }
+        .homework-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
+        .homework-title { font-size: 1.2rem; font-weight: 600; color: var(--dark); margin-bottom: 0.5rem; }
+        .homework-meta { color: #666; font-size: 0.9rem; margin-bottom: 0.5rem; }
+        .homework-description { margin-bottom: 1rem; line-height: 1.5; }
+        .file-upload { border: 2px dashed #ddd; padding: 2rem; text-align: center; border-radius: 8px; margin-bottom: 1rem; }
+        .file-upload.active { border-color: var(--primary); background-color: #eaf5fc; }
+        .file-preview { max-width: 200px; max-height: 200px; margin-top: 1rem; }
+        .submission-status { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        .submission-pending { background-color: #fff3e0; color: #ef6c00; }
+        .submission-submitted { background-color: #e8f5e8; color: #2e7d32; }
+        .submission-overdue { background-color: #ffebee; color: #c62828; }
+        .submission-graded { background-color: #e3f2fd; color: #1565c0; }
+        
+        /* --- Styles pour les modals --- */
+        .modal { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: rgba(0,0,0,0.7); 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            z-index: 1000; 
+        }
+        .modal-content { 
+            background: white; 
+            padding: 2rem; 
+            border-radius: 10px; 
+            width: 90%; 
+            max-width: 600px; 
+            max-height: 90vh; 
+            overflow-y: auto; 
+        }
+        .modal-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 1.5rem; 
+            border-bottom: 1px solid #eee;
+            padding-bottom: 1rem;
+        }
+        .close-modal { 
+            background: none; 
+            border: none; 
+            font-size: 1.5rem; 
+            cursor: pointer; 
+            color: #666; 
+        }
+
+        /* --- Styles pour les notifications --- */
+        .notification-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: var(--danger);
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* --- Styles responsives --- */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .sidebar:not(.collapsed) {
+                transform: translateX(0);
+            }
+            .main-content {
+                margin-left: 0;
+            }
+            .menu-toggle {
+                display: block;
+            }
+            .content-area {
+                padding: 1rem;
+            }
+            .login-card {
+                padding: 2rem;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            .card {
+                padding: 1rem;
+            }
+            .tabs {
+                flex-wrap: wrap;
+            }
+            .tab {
+                flex: 1;
+                min-width: 120px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Écran de connexion -->
+    <div id="login-overlay" class="login-overlay">
+        <div class="login-card">
+            <h3>Espace Élève</h3>
+            <div class="tabs" style="margin-top: 1.5rem;">
+                <div class="tab active" data-tab="login">Connexion</div>
+                <div class="tab" data-tab="register">Activer mon compte</div>
+            </div>
+            
+            <!-- Formulaire de connexion -->
+            <div id="login-tab" class="tab-content active">
+                <form id="login-form" style="margin-top: 1.5rem;">
+                    <div class="form-group">
+                        <input type="text" class="form-control" id="login-matricule" placeholder="Matricule" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="password" class="form-control" id="login-password" placeholder="Mot de passe" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Connexion</button>
+                </form>
+            </div>
+            
+            <!-- Formulaire d'activation de compte -->
+            <div id="register-tab" class="tab-content">
+                <form id="register-form" style="margin-top: 1.5rem;">
+                    <div class="form-group">
+                        <input type="text" class="form-control" id="register-matricule" placeholder="Matricule" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="email" class="form-control" id="register-email" placeholder="Email personnel" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="password" class="form-control" id="register-password" placeholder="Nouveau mot de passe" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="password" class="form-control" id="register-confirm-password" placeholder="Confirmer le mot de passe" required>
+                    </div>
+                    <button type="submit" class="btn btn-success" style="width: 100%;">Activer mon compte</button>
+                </form>
+            </div>
+            
+            <div id="login-alert" class="alert hidden" style="margin-top: 1rem;"></div>
+        </div>
+    </div>
+
+    <!-- Contenu de l'application -->
+    <div id="app-root" class="app-container hidden">
+        <nav class="sidebar collapsed">
+            <div style="padding: 1.5rem; text-align: center; border-bottom: 1px solid #eee;">
+                <i class="fas fa-user-graduate" style="font-size: 2rem; color: var(--primary);"></i>
+                <h3 style="margin-top: 0.5rem;">Espace Élève</h3>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="#" class="active" data-page="dashboard"><i class="fas fa-tachometer-alt fa-fw"></i> Tableau de bord</a></li>
+                <li><a href="#" data-page="grades"><i class="fas fa-chart-line fa-fw"></i> Mes Notes</a></li>
+                <li><a href="#" data-page="schedule"><i class="fas fa-calendar-alt fa-fw"></i> Emploi du temps</a></li>
+                <li><a href="#" data-page="timetable"><i class="fas fa-clock fa-fw"></i> Mon Temps Horaire</a></li>
+                <li><a href="#" data-page="homework"><i class="fas fa-book-open fa-fw"></i> Mes Devoirs</a></li>
+                <li><a href="#" data-page="profile"><i class="fas fa-user fa-fw"></i> Mon Profil</a></li>
+            </ul>
+        </nav>
+        <div class="main-content full-width">
+            <header class="app-header">
+                <button class="menu-toggle" id="menu-toggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <h2 id="page-title">Tableau de bord</h2>
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <!-- Photo de profil dans l'en-tête -->
+                    <div id="student-photo-header">
+                        <!-- La photo sera chargée dynamiquement -->
+                    </div>
+                    <span id="student-name-header"></span>
+                    <button id="logout-btn" class="btn btn-danger">Déconnexion</button>
+                </div>
+            </header>
+            <main class="content-area">
+                <div id="global-alert" class="alert hidden"></div>
+
+                <!-- Page: Tableau de bord -->
+                <div id="dashboard-page" class="page active">
+                    <div class="card profile-card">
+                        <!-- Photo de profil dans le tableau de bord -->
+                        <div class="profile-avatar" id="student-profile-avatar">
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <div>
+                            <h3 id="student-fullname" style="font-size: 1.5rem;"></h3>
+                            <p id="student-class-info" style="color: #555;"></p>
+                        </div>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="card stat-card"><h3>Moyenne Générale</h3><span id="overall-average">-</span></div>
+                        <div class="card stat-card"><h3>Taux de Présence</h3><span id="attendance-rate">-</span></div>
+                        <div class="card stat-card"><h3>Devoirs en cours</h3><span id="homework-count">-</span></div>
+                        <div class="card stat-card"><h3>Prochain Cours</h3><span id="next-class">-</span></div>
+                    </div>
+                    
+                    <div class="card">
+                        <h3>Dernières Notes</h3>
+                        <div id="recent-grades-container" class="loading">
+                            <i class="fas fa-spinner fa-spin"></i> Chargement des notes...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Mes Notes -->
+                <div id="grades-page" class="page">
+                    <div class="card">
+                        <h3>Mes Notes</h3>
+                        <div id="grades-table-container">
+                            <div class="loading" id="grades-loading">
+                                <i class="fas fa-spinner fa-spin"></i> Chargement des notes...
+                            </div>
+                            <div id="grades-content">
+                                <div class="table-container">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>N°</th>
+                                                <th>Matière</th>
+                                                <th>Type d'évaluation</th>
+                                                <th>Points maximum</th>
+                                                <th>Points obtenus</th>
+                                                <th>Pourcentage</th>
+                                                <th>Enseignant</th>
+                                                <th>Date</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="grades-table-body">
+                                            <!-- Les notes seront chargées dynamiquement ici -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page: Emploi du temps -->
+                <div id="schedule-page" class="page">
+                    <div class="card">
+                        <h3>Mon Emploi du Temps</h3>
+                        <div class="loading" id="schedule-loading">
+                            <i class="fas fa-spinner fa-spin"></i> Chargement de l'emploi du temps...
+                        </div>
+                        <div id="schedule-container">
+                            <!-- L'emploi du temps sera chargé dynamiquement ici -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Page: Mon Temps Horaire -->
+                <div id="timetable-page" class="page">
+                    <div class="card">
+                        <h3>Mon Temps Horaire</h3>
+                        <p style="color: #666; margin-bottom: 1.5rem;">Consultez votre horaire de classe publié par le service étude.</p>
+                        
+                        <div class="schedule-controls">
+                            <div class="form-group" style="flex: 1;">
+                                <label>Sélectionner le mois</label>
+                                <input type="month" id="timetable-month" class="form-control">
+                            </div>
+                            <div class="form-group" style="flex: 1;">
+                                <label>Sélectionner la semaine</label>
+                                <select id="timetable-week" class="form-control">
+                                    <option value="">-- Toutes les semaines --</option>
+                                    <option value="1">Semaine 1</option>
+                                    <option value="2">Semaine 2</option>
+                                    <option value="3">Semaine 3</option>
+                                    <option value="4">Semaine 4</option>
+                                    <option value="5">Semaine 5</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="flex: 1; display: flex; align-items: flex-end;">
+                                <button id="load-timetable-btn" class="btn btn-primary">
+                                    <i class="fas fa-search"></i> Rechercher
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div id="timetable-container">
+                            <div class="loading" id="timetable-loading">
+                                <i class="fas fa-spinner fa-spin"></i> Chargement de votre horaire...
+                            </div>
+                            <div id="timetable-content">
+                                <!-- Le contenu de l'horaire sera chargé dynamiquement ici -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Page: Mes Devoirs -->
+                <div id="homework-page" class="page">
+                    <div class="card">
+                        <h3>Mes Devoirs</h3>
+                        <div class="tabs">
+                            <div class="tab active" data-tab="pending">Devoirs en cours</div>
+                            <div class="tab" data-tab="submitted">Devoirs rendus</div>
+                        </div>
+                        
+                        <div id="pending-tab" class="tab-content active">
+                            <div class="loading" id="pending-homework-loading">
+                                <i class="fas fa-spinner fa-spin"></i> Chargement des devoirs en cours...
+                            </div>
+                            <div id="pending-homework-container">
+                                <!-- Les devoirs en cours seront chargés dynamiquement ici -->
+                            </div>
+                        </div>
+                        
+                        <div id="submitted-tab" class="tab-content">
+                            <div class="loading" id="submitted-homework-loading">
+                                <i class="fas fa-spinner fa-spin"></i> Chargement des devoirs rendus...
+                            </div>
+                            <div id="submitted-homework-container">
+                                <!-- Les devoirs rendus seront chargés dynamiquement ici -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Page: Mon Profil -->
+                <div id="profile-page" class="page">
+                    <div class="card">
+                        <h3>Mon Profil</h3>
+                        <div style="display: flex; align-items: center; gap: 2rem; margin-bottom: 2rem;">
+                            <!-- Photo de profil dans la page profil -->
+                            <div class="profile-avatar" id="profile-page-avatar" style="width: 100px; height: 100px;">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <div style="flex: 1;">
+                                <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                                    <div class="form-group" style="flex: 1;">
+                                        <label>Matricule</label>
+                                        <input type="text" id="profile-matricule" class="form-control" readonly>
+                                    </div>
+                                    <div class="form-group" style="flex: 2;">
+                                        <label>Nom Complet</label>
+                                        <input type="text" id="profile-fullname" class="form-control" readonly>
+                                    </div>
+                                </div>
+                                <div class="form-row" style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                                    <div class="form-group" style="flex: 1;">
+                                        <label>Classe</label>
+                                        <input type="text" id="profile-class" class="form-control" readonly>
+                                    </div>
+                                    <div class="form-group" style="flex: 1;">
+                                        <label>Option</label>
+                                        <input type="text" id="profile-option" class="form-control" readonly>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Date de Naissance</label>
+                                    <input type="text" id="profile-birthdate" class="form-control" readonly>
+                                </div>
+                                <div class="form-group">
+                                    <label>Email Personnel</label>
+                                    <input type="email" id="profile-email" class="form-control" readonly>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <h3>Changer mon mot de passe</h3>
+                        <form id="change-password-form">
+                            <div class="form-group">
+                                <label>Mot de passe actuel</label>
+                                <input type="password" id="current-password" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nouveau mot de passe</label>
+                                <input type="password" id="new-password" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Confirmer le nouveau mot de passe</label>
+                                <input type="password" id="confirm-new-password" class="form-control" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Changer le mot de passe</button>
+                        </form>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modal pour soumettre un devoir -->
+    <div id="submit-homework-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Soumettre le devoir</h3>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div id="submit-homework-content">
+                <!-- Contenu généré dynamiquement -->
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { 
+            getAuth, 
+            onAuthStateChanged, 
+            signInWithEmailAndPassword, 
+            signOut, 
+            updatePassword,
+            createUserWithEmailAndPassword 
+        } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            getDocs, 
+            query, 
+            where, 
+            orderBy,
+            doc,
+            updateDoc,
+            getDoc,
+            addDoc,
+            serverTimestamp,
+            arrayUnion,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js";
+
+        // CONFIGURATION FIREBASE
+        const firebaseConfig = {
+          apiKey: "AIzaSyBn7VIddclO7KtrXb5sibCr9SjVLjOy-qI",
+          authDomain: "theo1d.firebaseapp.com",
+          projectId: "theo1d",
+          storageBucket: "theo1d.firebasestorage.app",
+          messagingSenderId: "269629842962",
+          appId: "1:269629842962:web:a80a12b04448fe1e595acb",
+          measurementId: "G-TNSG1XFMDZ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentStudent = null;
+        let currentHomeworkId = null;
+        
+        // Stocker les compteurs de notifications
+        let notificationCounts = {
+            grades: 0,
+            homework: 0,
+            timetable: 0
+        };
+
+        // --- Gestion du menu mobile ---
+        document.getElementById('menu-toggle').addEventListener('click', () => {
+            const sidebar = document.querySelector('.sidebar');
+            const mainContent = document.querySelector('.main-content');
+            
+            sidebar.classList.toggle('collapsed');
+            mainContent.classList.toggle('full-width');
+        });
+
+        // Fermer le menu en cliquant à l'extérieur (mobile)
+        document.addEventListener('click', (e) => {
+            const sidebar = document.querySelector('.sidebar');
+            const menuToggle = document.getElementById('menu-toggle');
+            
+            if (window.innerWidth <= 768 && 
+                !sidebar.contains(e.target) && 
+                !menuToggle.contains(e.target)) {
+                sidebar.classList.add('collapsed');
+                document.querySelector('.main-content').classList.add('full-width');
+            }
+        });
+
+        // --- FONCTIONS POUR LES NOTIFICATIONS ---
+        function updateNotificationBadge(page, count) {
+            const navItem = document.querySelector(`.nav-menu li a[data-page="${page}"]`);
+            if (navItem) {
+                // Supprimer l'ancien badge s'il existe
+                const existingBadge = navItem.querySelector('.notification-badge');
+                if (existingBadge) {
+                    existingBadge.remove();
+                }
+                
+                // Ajouter un nouveau badge si le compte est > 0
+                if (count > 0) {
+                    const badge = document.createElement('span');
+                    badge.className = 'notification-badge';
+                    badge.textContent = count > 9 ? '9+' : count.toString();
+                    navItem.appendChild(badge);
+                }
+                
+                // Mettre à jour le compteur en mémoire
+                notificationCounts[page] = count;
+            }
+        }
+
+        function markNotificationsAsRead(page) {
+            updateNotificationBadge(page, 0);
+            
+            // Sauvegarder l'état dans le localStorage
+            const readNotifications = JSON.parse(localStorage.getItem('student_read_notifications') || '{}');
+            readNotifications[page] = new Date().toISOString();
+            localStorage.setItem('student_read_notifications', JSON.stringify(readNotifications));
+        }
+
+        // Vérifier les nouvelles données en temps réel
+        async function setupRealTimeNotifications() {
+            if (!currentStudent) return;
+
+            try {
+                // Écouter les nouvelles notes publiées
+                const gradesQuery = query(
+                    collection(db, 'published_grades'),
+                    where('className', '==', currentStudent.class)
+                );
+                
+                onSnapshot(gradesQuery, (snapshot) => {
+                    const readNotifications = JSON.parse(localStorage.getItem('student_read_notifications') || '{}');
+                    const lastReadTime = new Date(readNotifications.grades || 0);
+                    
+                    let newGradesCount = 0;
+                    snapshot.docChanges().forEach(change => {
+                        if (change.type === 'added') {
+                            const gradeData = change.doc.data();
+                            const publishedAt = gradeData.publishedAt?.toDate() || new Date();
+                            
+                            // Vérifier si cette note concerne cet élève
+                            const hasStudentGrade = gradeData.grades?.some(g => 
+                                g.studentMatricule === currentStudent.matricule
+                            );
+                            
+                            if (hasStudentGrade && publishedAt > lastReadTime) {
+                                newGradesCount++;
+                            }
+                        }
+                    });
+                    
+                    if (newGradesCount > 0) {
+                        updateNotificationBadge('grades', notificationCounts.grades + newGradesCount);
+                    }
+                });
+
+                // Écouter les nouveaux devoirs
+                const homeworkQuery = query(
+                    collection(db, 'homework'),
+                    where('className', '==', currentStudent.class)
+                );
+                
+                onSnapshot(homeworkQuery, (snapshot) => {
+                    const readNotifications = JSON.parse(localStorage.getItem('student_read_notifications') || '{}');
+                    const lastReadTime = new Date(readNotifications.homework || 0);
+                    
+                    let newHomeworkCount = 0;
+                    snapshot.docChanges().forEach(change => {
+                        if (change.type === 'added') {
+                            const homework = change.doc.data();
+                            const createdAt = homework.createdAt?.toDate() || new Date();
+                            
+                            // Vérifier si l'élève n'a pas déjà soumis ce devoir
+                            const hasSubmitted = homework.submissions?.some(
+                                submission => submission.studentMatricule === currentStudent.matricule
+                            );
+                            
+                            if (!hasSubmitted && createdAt > lastReadTime) {
+                                newHomeworkCount++;
+                            }
+                        }
+                    });
+                    
+                    if (newHomeworkCount > 0) {
+                        updateNotificationBadge('homework', notificationCounts.homework + newHomeworkCount);
+                    }
+                });
+
+                // Écouter les nouveaux horaires
+                const timetableQuery = query(
+                    collection(db, 'student_schedules'),
+                    where('studentMatricule', '==', currentStudent.matricule)
+                );
+                
+                onSnapshot(timetableQuery, (snapshot) => {
+                    const readNotifications = JSON.parse(localStorage.getItem('student_read_notifications') || '{}');
+                    const lastReadTime = new Date(readNotifications.timetable || 0);
+                    
+                    let newTimetableCount = 0;
+                    snapshot.docChanges().forEach(change => {
+                        if (change.type === 'added') {
+                            const timetable = change.doc.data();
+                            const publishedAt = timetable.publishedAt?.toDate() || new Date();
+                            
+                            if (publishedAt > lastReadTime) {
+                                newTimetableCount++;
+                            }
+                        }
+                    });
+                    
+                    if (newTimetableCount > 0) {
+                        updateNotificationBadge('timetable', notificationCounts.timetable + newTimetableCount);
+                    }
+                });
+
+            } catch (error) {
+                console.error('Erreur notifications temps réel:', error);
+            }
+        }
+
+        // Vérifier les notifications existantes au chargement
+        async function checkExistingNotifications() {
+            if (!currentStudent) return;
+
+            try {
+                const readNotifications = JSON.parse(localStorage.getItem('student_read_notifications') || '{}');
+                const now = new Date();
+                
+                // Vérifier les notes non lues
+                const gradesQuery = query(
+                    collection(db, 'published_grades'),
+                    where('className', '==', currentStudent.class)
+                );
+                const gradesSnap = await getDocs(gradesQuery);
+                
+                let newGradesCount = 0;
+                gradesSnap.forEach(doc => {
+                    const gradeData = doc.data();
+                    const publishedAt = gradeData.publishedAt?.toDate() || new Date(0);
+                    const lastReadTime = new Date(readNotifications.grades || 0);
+                    
+                    const hasStudentGrade = gradeData.grades?.some(g => 
+                        g.studentMatricule === currentStudent.matricule
+                    );
+                    
+                    if (hasStudentGrade && publishedAt > lastReadTime) {
+                        newGradesCount++;
+                    }
+                });
+                
+                updateNotificationBadge('grades', newGradesCount);
+                
+                // Vérifier les devoirs non lus
+                const homeworkQuery = query(
+                    collection(db, 'homework'),
+                    where('className', '==', currentStudent.class)
+                );
+                const homeworkSnap = await getDocs(homeworkQuery);
+                
+                let newHomeworkCount = 0;
+                homeworkSnap.forEach(doc => {
+                    const homework = doc.data();
+                    const createdAt = homework.createdAt?.toDate() || new Date(0);
+                    const lastReadTime = new Date(readNotifications.homework || 0);
+                    
+                    const hasSubmitted = homework.submissions?.some(
+                        submission => submission.studentMatricule === currentStudent.matricule
+                    );
+                    
+                    if (!hasSubmitted && createdAt > lastReadTime) {
+                        newHomeworkCount++;
+                    }
+                });
+                
+                updateNotificationBadge('homework', newHomeworkCount);
+                
+                // Vérifier les horaires non lus
+                const timetableQuery = query(
+                    collection(db, 'student_schedules'),
+                    where('studentMatricule', '==', currentStudent.matricule)
+                );
+                const timetableSnap = await getDocs(timetableQuery);
+                
+                let newTimetableCount = 0;
+                timetableSnap.forEach(doc => {
+                    const timetable = doc.data();
+                    const publishedAt = timetable.publishedAt?.toDate() || new Date(0);
+                    const lastReadTime = new Date(readNotifications.timetable || 0);
+                    
+                    if (publishedAt > lastReadTime) {
+                        newTimetableCount++;
+                    }
+                });
+                
+                updateNotificationBadge('timetable', newTimetableCount);
+
+            } catch (error) {
+                console.error('Erreur vérification notifications existantes:', error);
+            }
+        }
+
+        // --- FONCTIONS POUR AFFICHER LA PHOTO DE L'ÉLÈVE ---
+        function displayStudentPhoto(photoURL, elementId) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            
+            if (photoURL) {
+                element.innerHTML = `<img src="${photoURL}" style="width: 100%; height: 100%; object-fit: cover;">`;
+            } else {
+                element.innerHTML = '<i class="fas fa-user"></i>';
+            }
+        }
+
+        function displayStudentPhotoHeader(photoURL) {
+            const headerElement = document.getElementById('student-photo-header');
+            if (!headerElement) return;
+            
+            if (photoURL) {
+                headerElement.innerHTML = `<img src="${photoURL}" class="student-photo-header">`;
+            } else {
+                headerElement.innerHTML = '<div class="photo-placeholder-header"><i class="fas fa-user"></i></div>';
+            }
+        }
+
+        // --- Gestion des onglets de connexion ---
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab, .tab-content').forEach(el => el.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab + '-tab').classList.add('active');
+                document.getElementById('login-alert').classList.add('hidden');
+            });
+        });
+
+        // --- Authentification ---
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                const q = query(collection(db, 'students'), where('uid', '==', user.uid));
+                const snap = await getDocs(q);
+                
+                if (!snap.empty) {
+                    currentStudent = { id: snap.docs[0].id, ...snap.docs[0].data() };
+                    document.getElementById('login-overlay').classList.add('hidden');
+                    document.getElementById('app-root').classList.remove('hidden');
+                    
+                    displayStudentPhoto(currentStudent.photoURL, 'student-profile-avatar');
+                    displayStudentPhoto(currentStudent.photoURL, 'profile-page-avatar');
+                    displayStudentPhotoHeader(currentStudent.photoURL);
+                    
+                    initializePortal();
+                } else {
+                    await signOut(auth);
+                    showLoginAlert("Accès refusé. Votre compte n'est pas reconnu.", "error");
+                }
+            } else {
+                document.getElementById('login-overlay').classList.remove('hidden');
+                document.getElementById('app-root').classList.add('hidden');
+            }
+        });
+
+        // --- Connexion avec matricule ---
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const matricule = document.getElementById('login-matricule').value;
+            const password = document.getElementById('login-password').value;
+            
+            showLoginAlert("Connexion en cours...", "info");
+            
+            try {
+                const q = query(collection(db, 'students'), where('matricule', '==', matricule));
+                const studentSnap = await getDocs(q);
+                
+                if (studentSnap.empty) {
+                    showLoginAlert('Matricule inconnu', 'error');
+                    return;
+                }
+                
+                const studentData = studentSnap.docs[0].data();
+                
+                if (!studentData.personalEmail) {
+                    showLoginAlert('Veuillez d\'abord activer votre compte avec votre email personnel', 'error');
+                    document.querySelector('.tab[data-tab="register"]').click();
+                    return;
+                }
+                
+                await signInWithEmailAndPassword(auth, studentData.personalEmail, password);
+                showLoginAlert('Connexion réussie!', 'success');
+                
+            } catch (error) {
+                console.error('Erreur de connexion:', error);
+                if (error.code === 'auth/user-not-found') {
+                    showLoginAlert('Aucun compte trouvé avec cet email', 'error');
+                } else if (error.code === 'auth/wrong-password') {
+                    showLoginAlert('Mot de passe incorrect', 'error');
+                } else {
+                    showLoginAlert('Erreur de connexion: ' + error.message, 'error');
+                }
+            }
+        });
+
+        // --- Activation de compte avec matricule ---
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const matricule = document.getElementById('register-matricule').value;
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+            const confirmPassword = document.getElementById('register-confirm-password').value;
+            
+            if (password !== confirmPassword) {
+                showLoginAlert('Les mots de passe ne correspondent pas', 'error');
+                return;
+            }
+            
+            if (password.length < 6) {
+                showLoginAlert('Le mot de passe doit contenir au moins 6 caractères', 'error');
+                return;
+            }
+            
+            showLoginAlert("Activation du compte en cours...", "info");
+            
+            try {
+                const q = query(collection(db, 'students'), where('matricule', '==', matricule));
+                const studentSnap = await getDocs(q);
+                
+                if (studentSnap.empty) {
+                    showLoginAlert('Matricule inconnu. Veuillez vérifier votre matricule.', 'error');
+                    return;
+                }
+                
+                const studentDoc = studentSnap.docs[0];
+                const studentData = studentDoc.data();
+                
+                if (studentData.personalEmail) {
+                    showLoginAlert('Ce compte est déjà activé. Veuillez vous connecter.', 'error');
+                    document.querySelector('.tab[data-tab="login"]').click();
+                    return;
+                }
+                
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+                
+                await updateDoc(doc(db, 'students', studentDoc.id), {
+                    personalEmail: email,
+                    uid: user.uid,
+                    accountActivated: true,
+                    activatedAt: new Date()
+                });
+                
+                showLoginAlert('Compte activé avec succès! Vous pouvez maintenant vous connecter.', 'success');
+                document.querySelector('.tab[data-tab="login"]').click();
+                document.getElementById('register-form').reset();
+                
+            } catch (error) {
+                console.error('Erreur d\'activation:', error);
+                if (error.code === 'auth/email-already-in-use') {
+                    showLoginAlert('Cet email est déjà utilisé par un autre compte', 'error');
+                } else if (error.code === 'auth/invalid-email') {
+                    showLoginAlert('Format d\'email invalide', 'error');
+                } else {
+                    showLoginAlert('Erreur lors de l\'activation du compte: ' + error.message, 'error');
+                }
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => signOut(auth));
+
+        // --- Initialisation du portail ---
+        function initializePortal() {
+            document.getElementById('student-name-header').textContent = currentStudent.fullName;
+            document.getElementById('student-fullname').textContent = currentStudent.fullName;
+            document.getElementById('student-class-info').textContent = `${currentStudent.class} | Matricule: ${currentStudent.matricule}`;
+            
+            document.getElementById('profile-matricule').value = currentStudent.matricule;
+            document.getElementById('profile-fullname').value = currentStudent.fullName;
+            document.getElementById('profile-class').value = currentStudent.class;
+            document.getElementById('profile-option').value = getOptionName(currentStudent.option);
+            document.getElementById('profile-birthdate').value = currentStudent.birthdate || 'Non spécifié';
+            document.getElementById('profile-email').value = currentStudent.personalEmail || 'Non défini';
+            
+            // Définir le mois actuel par défaut pour l'horaire
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = (today.getMonth() + 1).toString().padStart(2, '0');
+            const monthString = `${year}-${month}`;
+            document.getElementById('timetable-month').value = monthString;
+            
+            // Gestion des onglets des devoirs
+            document.querySelectorAll('#homework-page .tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('#homework-page .tab, #homework-page .tab-content').forEach(el => el.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById(tab.dataset.tab + '-tab').classList.add('active');
+                    
+                    if (tab.dataset.tab === 'pending') {
+                        loadPendingHomework();
+                    } else if (tab.dataset.tab === 'submitted') {
+                        loadSubmittedHomework();
+                    }
+                });
+            });
+            
+            loadDashboardData();
+            checkExistingNotifications();
+            setupRealTimeNotifications();
+        }
+
+        // --- FONCTIONS CORRIGÉES POUR LE CHARGEMENT ---
+        function showLoading(elementId) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.classList.remove('hidden');
+            }
+        }
+
+        function hideLoading(elementId) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.classList.add('hidden');
+            }
+        }
+
+        // --- Chargement des Données ---
+        async function loadDashboardData() {
+            await loadRecentGrades();
+            await calculateOverallAverage();
+            await calculateAttendanceRate();
+            await countPendingHomework();
+            await showNextClass();
+        }
+
+        // --- FONCTIONNALITÉ PRINCIPALE: Mon Temps Horaire ---
+        document.getElementById('load-timetable-btn').addEventListener('click', loadTimetable);
+
+        async function loadTimetable() {
+            showLoading('timetable-loading');
+            const container = document.getElementById('timetable-content');
+            
+            try {
+                const month = document.getElementById('timetable-month').value;
+                const week = document.getElementById('timetable-week').value;
+                
+                // Construire la requête selon les filtres
+                let timetableQuery;
+                
+                if (month && week) {
+                    // Filtre par mois et semaine spécifiques
+                    timetableQuery = query(
+                        collection(db, 'student_schedules'),
+                        where('studentMatricule', '==', currentStudent.matricule),
+                        where('month', '==', month),
+                        where('week', '==', week),
+                        orderBy('publishedAt', 'desc')
+                    );
+                } else if (month) {
+                    // Filtre par mois seulement
+                    timetableQuery = query(
+                        collection(db, 'student_schedules'),
+                        where('studentMatricule', '==', currentStudent.matricule),
+                        where('month', '==', month),
+                        orderBy('publishedAt', 'desc')
+                    );
+                } else {
+                    // Aucun filtre, récupérer les plus récents
+                    timetableQuery = query(
+                        collection(db, 'student_schedules'),
+                        where('studentMatricule', '==', currentStudent.matricule),
+                        orderBy('publishedAt', 'desc')
+                    );
+                }
+                
+                const timetableSnap = await getDocs(timetableQuery);
+                
+                if (timetableSnap.empty) {
+                    container.innerHTML = `
+                        <div class="no-schedule">
+                            <i class="fas fa-calendar-times" style="font-size: 3rem; color: #ccc; margin-bottom: 1rem;"></i>
+                            <h3>Aucun horaire disponible</h3>
+                            <p>Votre horaire n'a pas encore été publié pour la période sélectionnée.</p>
+                        </div>
+                    `;
+                    hideLoading('timetable-loading');
+                    return;
+                }
+                
+                let html = '';
+                
+                timetableSnap.forEach(doc => {
+                    const timetableData = doc.data();
+                    const publishedDate = timetableData.publishedAt.toDate().toLocaleDateString('fr-FR');
+                    
+                    html += `
+                        <div class="timetable-section">
+                            <div class="schedule-info">
+                                <h4>Horaire de la classe ${timetableData.className} - Semaine ${timetableData.week} (${timetableData.month})</h4>
+                                <p>Publié le ${publishedDate}</p>
+                            </div>
+                            <div class="table-container">
+                                <table class="class-schedule-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="hour-header">Heures</th>
+                                            <th class="day-header">Lundi</th>
+                                            <th class="day-header">Mardi</th>
+                                            <th class="day-header">Mercredi</th>
+                                            <th class="day-header">Jeudi</th>
+                                            <th class="day-header">Vendredi</th>
+                                            <th class="day-header">Samedi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                    `;
+                    
+                    // Générer les 7 lignes pour les 7 heures de cours
+                    for (let hour = 1; hour <= 7; hour++) {
+                        html += `<tr><td class="hour-header">${hour}ère heure</td>`;
+                        
+                        // Ajouter les cellules pour chaque jour
+                        const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+                        days.forEach(day => {
+                            const course = timetableData.schedule.find(item => 
+                                item.hour === hour && item.day === day
+                            );
+                            html += `<td>${course ? course.course : '-'}</td>`;
+                        });
+                        
+                        html += '</tr>';
+                    }
+                    
+                    html += `
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                container.innerHTML = html;
+                hideLoading('timetable-loading');
+                
+                // Marquer les notifications comme lues
+                markNotificationsAsRead('timetable');
+                
+            } catch (error) {
+                console.error('Erreur chargement horaire:', error);
+                container.innerHTML = `
+                    <div class="no-schedule">
+                        <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: var(--warning); margin-bottom: 1rem;"></i>
+                        <h3>Erreur de chargement</h3>
+                        <p>Impossible de charger votre horaire. Veuillez réessayer plus tard.</p>
+                    </div>
+                `;
+                hideLoading('timetable-loading');
+            }
+        }
+
+        // --- FONCTION CORRIGÉE: Charger le tableau complet des notes ---
+        async function loadGradesTable() {
+            showLoading('grades-loading');
+            
+            const tableBody = document.getElementById('grades-table-body');
+            
+            try {
+                // REQUÊTE CORRECTE : Récupérer les notes publiées dans published_grades
+                const gradesQuery = query(
+                    collection(db, 'published_grades')
+                );
+                const gradesSnap = await getDocs(gradesQuery);
+                
+                if (gradesSnap.empty) {
+                    tableBody.innerHTML = '<tr><td colspan="8" style="text-align: center;">Aucune note disponible pour le moment.</td></tr>';
+                    hideLoading('grades-loading');
+                    return;
+                }
+                
+                let allGrades = [];
+                
+                gradesSnap.forEach(doc => {
+                    const gradeData = doc.data();
+                    
+                    // Vérifier si cette évaluation concerne la classe de l'élève
+                    if (gradeData.className === currentStudent.class) {
+                        // Trouver la note spécifique de cet élève
+                        const studentGrade = gradeData.grades.find(g => g.studentMatricule === currentStudent.matricule);
+                        
+                        if (studentGrade) {
+                            const percentage = (studentGrade.grade / gradeData.maxPoints) * 100;
+                            allGrades.push({
+                                subject: gradeData.subject,
+                                gradeType: gradeData.gradeType,
+                                maxPoints: gradeData.maxPoints,
+                                grade: studentGrade.grade,
+                                percentage: percentage,
+                                teacherName: gradeData.teacherName,
+                                evaluationDate: gradeData.evaluationDate,
+                                description: gradeData.description,
+                                publishedAt: gradeData.publishedAt
+                            });
+                        }
+                    }
+                });
+                
+                if (allGrades.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="8" style="text-align: center;">Aucune note trouvée pour vous.</td></tr>';
+                    hideLoading('grades-loading');
+                    return;
+                }
+                
+                // Trier les notes par date (plus récentes d'abord)
+                allGrades.sort((a, b) => {
+                    const dateA = a.publishedAt ? a.publishedAt.toDate() : new Date(0);
+                    const dateB = b.publishedAt ? b.publishedAt.toDate() : new Date(0);
+                    return dateB - dateA;
+                });
+                
+                // Afficher les notes dans le tableau
+                let html = '';
+                allGrades.forEach((grade, index) => {
+                    const isGoodGrade = grade.grade >= (grade.maxPoints / 2);
+                    const gradeClass = isGoodGrade ? 'grade-green' : 'grade-red';
+                    const evaluationDate = grade.evaluationDate ? 
+                        grade.evaluationDate.toDate().toLocaleDateString('fr-FR') : 
+                        'Non spécifiée';
+                    
+                    html += `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td><strong>${grade.subject}</strong></td>
+                            <td>${grade.gradeType}</td>
+                            <td>${grade.maxPoints}</td>
+                            <td class="${gradeClass}"><strong>${grade.grade}</strong></td>
+                            <td>${grade.percentage.toFixed(1)}%</td>
+                            <td>${grade.teacherName}</td>
+                            <td>${evaluationDate}</td>
+                        </tr>
+                    `;
+                });
+                
+                tableBody.innerHTML = html;
+                hideLoading('grades-loading');
+                
+                // Marquer les notifications comme lues
+                markNotificationsAsRead('grades');
+                
+            } catch (error) {
+                console.error('Erreur chargement notes:', error);
+                tableBody.innerHTML = '<tr><td colspan="8" style="text-align: center;">Erreur de chargement des notes.</td></tr>';
+                hideLoading('grades-loading');
+            }
+        }
+
+        // --- FONCTIONNALITÉ: Gestion des Devoirs ---
+
+        // Charger les devoirs en cours
+        async function loadPendingHomework() {
+            showLoading('pending-homework-loading');
+            const container = document.getElementById('pending-homework-container');
+            
+            try {
+                console.log('Chargement des devoirs pour la classe:', currentStudent.class);
+                
+                // REQUÊTE CORRECTE : Récupérer les devoirs de la classe de l'élève
+                const homeworkQuery = query(
+                    collection(db, 'homework'), 
+                    where('className', '==', currentStudent.class),
+                    orderBy('dueDate', 'asc')
+                );
+                const homeworkSnap = await getDocs(homeworkQuery);
+
+                console.log('Nombre de devoirs trouvés:', homeworkSnap.size);
+
+                if (homeworkSnap.empty) {
+                    container.innerHTML = `
+                        <div class="no-schedule">
+                            <i class="fas fa-book-open" style="font-size: 3rem; color: #ccc; margin-bottom: 1rem;"></i>
+                            <h3>Aucun devoir en cours</h3>
+                            <p>Vous n'avez aucun devoir à faire pour le moment.</p>
+                        </div>
+                    `;
+                    hideLoading('pending-homework-loading');
+                    return;
+                }
+                
+                let html = '';
+                const now = new Date();
+                let hasPendingHomework = false;
+                
+                homeworkSnap.forEach(doc => {
+                    const hw = doc.data();
+                    console.log('Devoir trouvé:', hw);
+                    
+                    const dueDate = hw.dueDate ? new Date(hw.dueDate.toDate()) : null;
+                    const dueDateStr = dueDate ? dueDate.toLocaleDateString('fr-FR') : 'Non spécifiée';
+                    
+                    // Vérifier si le devoir est en retard
+                    const isOverdue = dueDate && dueDate < now;
+                    const isDueSoon = dueDate && (dueDate - now) < (2 * 24 * 60 * 60 * 1000); // 2 jours
+                    
+                    // Vérifier si l'élève a déjà soumis ce devoir
+                    const hasSubmitted = hw.submissions && hw.submissions.some(
+                        submission => submission.studentMatricule === currentStudent.matricule
+                    );
+
+                    // Si déjà soumis, ne pas afficher dans "Devoirs en cours"
+                    if (hasSubmitted) {
+                        return;
+                    }
+
+                    hasPendingHomework = true;
+                    
+                    // Déterminer la classe CSS selon le statut
+                    let itemClass = 'homework-item';
+                    if (isOverdue) itemClass += ' overdue';
+                    else if (isDueSoon) itemClass += ' due-soon';
+                    
+                    const fileLink = hw.fileURL ? 
+                        `<a href="${hw.fileURL}" target="_blank" class="btn btn-primary btn-sm">
+                            <i class="fas fa-download"></i> Télécharger ${hw.fileName || 'le fichier'}
+                         </a>` : 
+                        '<p><em>Aucun fichier joint</em></p>';
+                    
+                    html += `
+                        <div class="${itemClass}">
+                            <div class="homework-header">
+                                <div>
+                                    <div class="homework-title">${hw.title || 'Devoir sans titre'}</div>
+                                    <div class="homework-meta">
+                                        <strong>Matière:</strong> ${hw.subject || 'Non spécifié'} | 
+                                        <strong>Enseignant:</strong> ${hw.teacherName || 'Non spécifié'} | 
+                                        <strong>Date de rendu:</strong> ${dueDateStr}
+                                    </div>
+                                </div>
+                                <div>
+                                    ${isOverdue ? 
+                                        '<span class="submission-status submission-overdue">En retard</span>' : 
+                                        '<span class="submission-status submission-pending">À rendre</span>'
+                                    }
+                                </div>
+                            </div>
+                            <div class="homework-description">${hw.description || 'Aucune description'}</div>
+                            ${fileLink}
+                            <div class="homework-actions">
+                                <button class="btn btn-success" onclick="openSubmitHomeworkModal('${doc.id}')">
+                                    <i class="fas fa-paper-plane"></i> Rendre le devoir
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                if (!hasPendingHomework) {
+                    container.innerHTML = `
+                        <div class="no-schedule">
+                            <i class="fas fa-book-open" style="font-size: 3rem; color: #ccc; margin-bottom: 1rem;"></i>
+                            <h3>Aucun devoir en cours</h3>
+                            <p>Vous n'avez aucun devoir à faire pour le moment.</p>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = html;
+                }
+                
+                hideLoading('pending-homework-loading');
+                
+                // Marquer les notifications comme lues
+                markNotificationsAsRead('homework');
+                
+            } catch (error) {
+                console.error('Erreur chargement devoirs en cours:', error);
+                container.innerHTML = `
+                    <div class="no-schedule">
+                        <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: var(--warning); margin-bottom: 1rem;"></i>
+                        <h3>Erreur de chargement</h3>
+                        <p>Impossible de charger les devoirs. Veuillez réessayer plus tard.</p>
+                        <p>Détail: ${error.message}</p>
+                    </div>
+                `;
+                hideLoading('pending-homework-loading');
+            }
+        }
+
+        // Charger les devoirs rendus
+        async function loadSubmittedHomework() {
+            showLoading('submitted-homework-loading');
+            const container = document.getElementById('submitted-homework-container');
+            
+            try {
+                // Récupérer les devoirs de la classe de l'élève
+                const homeworkQuery = query(
+                    collection(db, 'homework'), 
+                    where('className', '==', currentStudent.class),
+                    orderBy('dueDate', 'desc')
+                );
+                const homeworkSnap = await getDocs(homeworkQuery);
+
+                if (homeworkSnap.empty) {
+                    container.innerHTML = `
+                        <div class="no-schedule">
+                            <i class="fas fa-book-open" style="font-size: 3rem; color: #ccc; margin-bottom: 1rem;"></i>
+                            <h3>Aucun devoir rendu</h3>
+                            <p>Vous n'avez rendu aucun devoir pour le moment.</p>
+                        </div>
+                    `;
+                    hideLoading('submitted-homework-loading');
+                    return;
+                }
+                
+                let html = '';
+                const now = new Date();
+                let hasSubmittedHomework = false;
+                
+                homeworkSnap.forEach(doc => {
+                    const hw = doc.data();
+                    
+                    // Vérifier si l'élève a soumis ce devoir
+                    const studentSubmission = hw.submissions && hw.submissions.find(
+                        submission => submission.studentMatricule === currentStudent.matricule
+                    );
+                    
+                    if (!studentSubmission) return; // Ignorer les devoirs non soumis
+                    
+                    hasSubmittedHomework = true;
+                    
+                    const dueDate = hw.dueDate ? new Date(hw.dueDate.toDate()) : null;
+                    const dueDateStr = dueDate ? dueDate.toLocaleDateString('fr-FR') : 'Non spécifiée';
+                    const submissionDate = studentSubmission.submittedAt ? 
+                        new Date(studentSubmission.submittedAt.toDate()).toLocaleDateString('fr-FR') : 'Non spécifiée';
+                    
+                    // Vérifier si le devoir a été noté
+                    const isGraded = studentSubmission.grade !== undefined;
+                    const gradeText = isGraded ? 
+                        `${studentSubmission.grade}/${studentSubmission.maxPoints || 20}` : 
+                        'Non noté';
+                    
+                    const fileLink = hw.fileURL ? 
+                        `<a href="${hw.fileURL}" target="_blank" class="btn btn-primary btn-sm">
+                            <i class="fas fa-download"></i> Télécharger le devoir
+                         </a>` : 
+                        '<p><em>Aucun fichier joint</em></p>';
+                    
+                    const submissionFileLink = studentSubmission.fileURL ? 
+                        `<a href="${studentSubmission.fileURL}" target="_blank" class="btn btn-info btn-sm">
+                            <i class="fas fa-download"></i> Ma soumission
+                         </a>` : 
+                        '<p><em>Soumission sans fichier</em></p>';
+                    
+                    html += `
+                        <div class="homework-item">
+                            <div class="homework-header">
+                                <div>
+                                    <div class="homework-title">${hw.title || 'Devoir sans titre'}</div>
+                                    <div class="homework-meta">
+                                        <strong>Matière:</strong> ${hw.subject || 'Non spécifié'} | 
+                                        <strong>Enseignant:</strong> ${hw.teacherName || 'Non spécifié'} | 
+                                        <strong>Date de rendu:</strong> ${dueDateStr} |
+                                        <strong>Rendu le:</strong> ${submissionDate}
+                                    </div>
+                                </div>
+                                <div>
+                                    ${isGraded ? 
+                                        `<span class="submission-status submission-graded">Noté: ${gradeText}</span>` : 
+                                        '<span class="submission-status submission-submitted">Rendu</span>'
+                                    }
+                                </div>
+                            </div>
+                            <div class="homework-description">${hw.description || 'Aucune description'}</div>
+                            ${fileLink}
+                            <div style="margin-top: 1rem;">
+                                <h5>Ma soumission:</h5>
+                                ${studentSubmission.textAnswer ? 
+                                    `<p><strong>Réponse textuelle:</strong> ${studentSubmission.textAnswer}</p>` : 
+                                    ''
+                                }
+                                ${submissionFileLink}
+                                ${studentSubmission.comments ? 
+                                    `<p><strong>Commentaires de l'enseignant:</strong> ${studentSubmission.comments}</p>` : 
+                                    ''
+                                }
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                if (!hasSubmittedHomework) {
+                    container.innerHTML = `
+                        <div class="no-schedule">
+                            <i class="fas fa-book-open" style="font-size: 3rem; color: #ccc; margin-bottom: 1rem;"></i>
+                            <h3>Aucun devoir rendu</h3>
+                            <p>Vous n'avez rendu aucun devoir pour le moment.</p>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = html;
+                }
+                
+                hideLoading('submitted-homework-loading');
+                
+            } catch (error) {
+                console.error('Erreur chargement devoirs rendus:', error);
+                container.innerHTML = `
+                    <div class="no-schedule">
+                        <i class="fas fa-exclamation-triangle" style="font-size: 3rem; color: var(--warning); margin-bottom: 1rem;"></i>
+                        <h3>Erreur de chargement</h3>
+                        <p>Impossible de charger les devoirs rendus. Veuillez réessayer plus tard.</p>
+                    </div>
+                `;
+                hideLoading('submitted-homework-loading');
+            }
+        }
+
+        // Ouvrir le modal pour soumettre un devoir
+        window.openSubmitHomeworkModal = async (homeworkId) => {
+            const modal = document.getElementById('submit-homework-modal');
+            const content = document.getElementById('submit-homework-content');
+            
+            currentHomeworkId = homeworkId;
+            
+            content.innerHTML = '<p>Chargement...</p>';
+            modal.classList.remove('hidden');
+            
+            try {
+                const homeworkDoc = await getDoc(doc(db, 'homework', homeworkId));
+                const homework = homeworkDoc.data();
+                
+                let html = `
+                    <h4>${homework.title}</h4>
+                    <p><strong>Matière:</strong> ${homework.subject}</p>
+                    <p><strong>Date de rendu:</strong> ${homework.dueDate.toDate().toLocaleDateString('fr-FR')}</p>
+                    <p>${homework.description}</p>
+                    
+                    <form id="submit-homework-form">
+                        <div class="form-group">
+                            <label>Réponse textuelle (optionnelle)</label>
+                            <textarea id="homework-text-answer" class="form-control" rows="4" placeholder="Vous pouvez écrire votre réponse directement ici..."></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Fichier de réponse (optionnel)</label>
+                            <div class="file-upload" id="homework-file-upload">
+                                <i class="fas fa-cloud-upload-alt" style="font-size: 2rem; color: #ccc;"></i>
+                                <p>Glissez-déposez votre fichier ici ou cliquez pour sélectionner</p>
+                                <input type="file" id="homework-submission-file" class="hidden" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt">
+                                <button type="button" id="homework-file-btn" class="btn btn-secondary">Sélectionner un fichier</button>
+                            </div>
+                            <div id="homework-file-preview"></div>
+                        </div>
+                        <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+                            <button type="button" id="submit-homework-btn" class="btn btn-success">
+                                <i class="fas fa-paper-plane"></i> Soumettre le devoir
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="closeSubmitHomeworkModal()">Annuler</button>
+                        </div>
+                    </form>
+                `;
+                
+                content.innerHTML = html;
+                
+                // Soumission du devoir
+                document.getElementById('submit-homework-btn').addEventListener('click', submitHomework);
+                
+            } catch (error) {
+                console.error('Erreur chargement modal devoir:', error);
+                content.innerHTML = '<p>Erreur de chargement du devoir.</p>';
+            }
+        };
+
+        // Fermer le modal de soumission
+        window.closeSubmitHomeworkModal = () => {
+            document.getElementById('submit-homework-modal').classList.add('hidden');
+            currentHomeworkId = null;
+        };
+
+        // Soumettre un devoir
+        async function submitHomework() {
+            const textAnswer = document.getElementById('homework-text-answer').value;
+            
+            if (!textAnswer) {
+                showAlert('Veuillez fournir une réponse textuelle', 'error');
+                return;
+            }
+            
+            try {
+                // Créer l'objet de soumission
+                const submission = {
+                    studentMatricule: currentStudent.matricule,
+                    studentName: currentStudent.fullName,
+                    textAnswer: textAnswer || '',
+                    submittedAt: serverTimestamp()
+                };
+                
+                // Récupérer d'abord le document actuel
+                const homeworkRef = doc(db, 'homework', currentHomeworkId);
+                const homeworkDoc = await getDoc(homeworkRef);
+                const homeworkData = homeworkDoc.data();
+                
+                // Créer ou mettre à jour le tableau des soumissions
+                const updatedSubmissions = homeworkData.submissions ? [...homeworkData.submissions] : [];
+                updatedSubmissions.push(submission);
+                
+                // Mettre à jour le document
+                await updateDoc(homeworkRef, {
+                    submissions: updatedSubmissions
+                });
+                
+                showAlert('Devoir soumis avec succès!', 'success');
+                closeSubmitHomeworkModal();
+                
+                // Recharger les listes de devoirs
+                loadPendingHomework();
+                loadSubmittedHomework();
+                countPendingHomework();
+                
+            } catch (error) {
+                console.error('Erreur soumission devoir:', error);
+                showAlert('Erreur lors de la soumission du devoir: ' + error.message, 'error');
+            }
+        }
+
+        // Fermer les modals
+        document.querySelectorAll('.close-modal').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.modal').forEach(modal => modal.classList.add('hidden'));
+            });
+        });
+
+        // --- TOUTES LES AUTRES FONCTIONS CORRIGÉES ---
+
+        // Charger les notes récentes (CORRIGÉ)
+        async function loadRecentGrades() {
+            const container = document.getElementById('recent-grades-container');
+            
+            try {
+                // REQUÊTE CORRECTE : Récupérer les notes publiées dans published_grades
+                const gradesQuery = query(
+                    collection(db, 'published_grades')
+                );
+                const gradesSnap = await getDocs(gradesQuery);
+                
+                if (gradesSnap.empty) {
+                    container.innerHTML = '<p>Aucune note récente</p>';
+                    return;
+                }
+
+                let recentGrades = [];
+                
+                gradesSnap.forEach(doc => {
+                    const gradeData = doc.data();
+                    
+                    // Vérifier si cette évaluation concerne la classe de l'élève
+                    if (gradeData.className === currentStudent.class) {
+                        // Trouver la note spécifique de cet élève
+                        const studentGrade = gradeData.grades.find(g => g.studentMatricule === currentStudent.matricule);
+                        
+                        if (studentGrade) {
+                            recentGrades.push({
+                                subject: gradeData.subject,
+                                grade: studentGrade.grade,
+                                maxPoints: gradeData.maxPoints,
+                                type: gradeData.gradeType,
+                                date: gradeData.publishedAt,
+                                description: gradeData.description
+                            });
+                        }
+                    }
+                });
+                
+                // Trier par date de publication (plus récentes d'abord)
+                recentGrades.sort((a, b) => {
+                    const dateA = a.date ? a.date.toDate() : new Date(0);
+                    const dateB = b.date ? b.date.toDate() : new Date(0);
+                    return dateB - dateA;
+                });
+                
+                // Prendre les 5 plus récentes
+                const displayGrades = recentGrades.slice(0, 5);
+                
+                if (displayGrades.length === 0) {
+                    container.innerHTML = '<p>Aucune note récente</p>';
+                    return;
+                }
+                
+                let html = '<div class="table-container"><table><thead><tr><th>Matière</th><th>Type</th><th>Note</th><th>Date</th></tr></thead><tbody>';
+                
+                displayGrades.forEach(grade => {
+                    const isGoodGrade = grade.grade >= (grade.maxPoints / 2);
+                    const gradeClass = isGoodGrade ? 'grade-green' : 'grade-red';
+                    const gradeDate = grade.date ? 
+                        grade.date.toDate().toLocaleDateString('fr-FR') : 
+                        'Non spécifiée';
+                    
+                    html += `
+                        <tr>
+                            <td><strong>${grade.subject}</strong></td>
+                            <td>${grade.type}</td>
+                            <td class="${gradeClass}"><strong>${grade.grade}/${grade.maxPoints}</strong></td>
+                            <td>${gradeDate}</td>
+                        </tr>
+                    `;
+                });
+                
+                html += '</tbody></table></div>';
+                container.innerHTML = html;
+                
+            } catch (error) {
+                console.error('Erreur chargement notes récentes:', error);
+                container.innerHTML = '<p>Erreur de chargement des notes récentes</p>';
+            }
+        }
+
+        // Calculer la moyenne générale (CORRIGÉ)
+        async function calculateOverallAverage() {
+            try {
+                // REQUÊTE CORRECTE : Récupérer les notes publiées dans published_grades
+                const gradesQuery = query(
+                    collection(db, 'published_grades')
+                );
+                const gradesSnap = await getDocs(gradesQuery);
+                
+                if (gradesSnap.empty) {
+                    document.getElementById('overall-average').textContent = 'N/A';
+                    return;
+                }
+
+                let totalPoints = 0;
+                let totalMaxPoints = 0;
+                let subjectCount = 0;
+
+                gradesSnap.forEach(doc => {
+                    const gradeData = doc.data();
+                    
+                    // Vérifier si cette évaluation concerne la classe de l'élève
+                    if (gradeData.className === currentStudent.class) {
+                        const studentGrade = gradeData.grades.find(g => g.studentMatricule === currentStudent.matricule);
+                        
+                        if (studentGrade) {
+                            totalPoints += studentGrade.grade;
+                            totalMaxPoints += gradeData.maxPoints;
+                            subjectCount++;
+                        }
+                    }
+                });
+
+                if (totalMaxPoints === 0 || subjectCount === 0) {
+                    document.getElementById('overall-average').textContent = 'N/A';
+                    return;
+                }
+
+                const overallAverage = (totalPoints / totalMaxPoints) * 20;
+                const averageElement = document.getElementById('overall-average');
+                averageElement.textContent = overallAverage.toFixed(2) + '/20';
+                averageElement.className = getGradeClass(overallAverage);
+                
+            } catch (error) {
+                console.error('Erreur calcul moyenne:', error);
+                document.getElementById('overall-average').textContent = 'N/A';
+            }
+        }
+
+        // --- FONCTIONS RESTANTES (inchangées) ---
+        async function loadScheduleData() {
+            showLoading('schedule-loading');
+            const container = document.getElementById('schedule-container');
+            
+            try {
+                // Récupérer l'emploi du temps de la classe de l'élève
+                const scheduleQuery = query(
+                    collection(db, 'schedules'), 
+                    where('class', '==', currentStudent.class)
+                );
+                const scheduleSnap = await getDocs(scheduleQuery);
+
+                if (scheduleSnap.empty) {
+                    container.innerHTML = "<p>Aucun emploi du temps n'est disponible pour votre classe.</p>";
+                    hideLoading('schedule-loading');
+                    return;
+                }
+                
+                // Structure pour organiser l'emploi du temps par jour
+                const scheduleByDay = {
+                    'Lundi': [],
+                    'Mardi': [],
+                    'Mercredi': [],
+                    'Jeudi': [],
+                    'Vendredi': [],
+                    'Samedi': []
+                };
+                
+                scheduleSnap.forEach(doc => {
+                    const scheduleData = doc.data();
+                    if (scheduleData.day && scheduleByDay[scheduleData.day]) {
+                        scheduleByDay[scheduleData.day].push(scheduleData);
+                    }
+                });
+                
+                // Trier les cours par heure pour chaque jour
+                Object.keys(scheduleByDay).forEach(day => {
+                    scheduleByDay[day].sort((a, b) => {
+                        const timeA = a.startTime || '00:00';
+                        const timeB = b.startTime || '00:00';
+                        return timeA.localeCompare(timeB);
+                    });
+                });
+                
+                let html = '';
+                
+                Object.keys(scheduleByDay).forEach(day => {
+                    const daySessions = scheduleByDay[day];
+                    if (daySessions.length > 0) {
+                        html += `
+                            <div class="timetable-day">
+                                <h4 style="background: var(--primary); color: white; padding: 0.5rem 1rem; border-radius: 4px; margin-bottom: 0.5rem;">${day}</h4>
+                        `;
+                        
+                        daySessions.forEach(session => {
+                            html += `
+                                <div class="timetable-session" style="display: flex; justify-content: space-between; padding: 0.5rem; border-bottom: 1px solid #eee;">
+                                    <div>
+                                        <strong>${session.startTime || 'N/A'} - ${session.endTime || 'N/A'}</strong>
+                                        <br>${session.subject || 'Non spécifié'}
+                                    </div>
+                                    <div>
+                                        ${session.teacher ? `Prof: ${session.teacher}` : ''}
+                                        ${session.room ? `<br>Salle: ${session.room}` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        
+                        html += '</div>';
+                    }
+                });
+                
+                if (html === '') {
+                    container.innerHTML = '<p>Aucun cours programmé cette semaine.</p>';
+                } else {
+                    container.innerHTML = html;
+                }
+                
+                hideLoading('schedule-loading');
+                
+            } catch (error) {
+                console.error('Erreur chargement emploi du temps:', error);
+                container.innerHTML = '<p>Erreur de chargement de l\'emploi du temps.</p>';
+                hideLoading('schedule-loading');
+            }
+        }
+
+        async function calculateAttendanceRate() {
+            try {
+                const attendanceQuery = query(
+                    collection(db, 'attendance'), 
+                    where('className', '==', currentStudent.class),
+                    where('published', '==', true)
+                );
+                const attendanceSnap = await getDocs(attendanceQuery);
+                
+                const totalRecords = attendanceSnap.size;
+                if (totalRecords === 0) {
+                    document.getElementById('attendance-rate').textContent = '100%';
+                    document.getElementById('attendance-rate').style.color = 'var(--success)';
+                    return;
+                }
+                
+                let presentRecords = 0;
+                let totalStudentRecords = 0;
+                
+                attendanceSnap.forEach(doc => {
+                    const attendanceData = doc.data();
+                    const studentAttendance = attendanceData.attendance[currentStudent.matricule];
+                    
+                    if (studentAttendance) {
+                        totalStudentRecords++;
+                        if (studentAttendance.status === 'present') {
+                            presentRecords++;
+                        }
+                    }
+                });
+                
+                if (totalStudentRecords === 0) {
+                    document.getElementById('attendance-rate').textContent = '100%';
+                    document.getElementById('attendance-rate').style.color = 'var(--success)';
+                    return;
+                }
+                
+                const attendanceRate = (presentRecords / totalStudentRecords) * 100;
+                const rateElement = document.getElementById('attendance-rate');
+                rateElement.textContent = attendanceRate.toFixed(0) + '%';
+                
+                // Colorer selon le taux de présence
+                if (attendanceRate >= 90) {
+                    rateElement.style.color = 'var(--success)';
+                } else if (attendanceRate >= 75) {
+                    rateElement.style.color = 'var(--warning)';
+                } else {
+                    rateElement.style.color = 'var(--danger)';
+                }
+                
+            } catch (error) {
+                console.error('Erreur calcul présence:', error);
+                document.getElementById('attendance-rate').textContent = 'N/A';
+            }
+        }
+
+        async function countPendingHomework() {
+            try {
+                const homeworkQuery = query(
+                    collection(db, 'homework'), 
+                    where('className', '==', currentStudent.class)
+                );
+                const homeworkSnap = await getDocs(homeworkQuery);
+                
+                const now = new Date();
+                let pendingCount = 0;
+                
+                homeworkSnap.forEach(doc => {
+                    const homework = doc.data();
+                    const dueDate = homework.dueDate ? new Date(homework.dueDate.toDate()) : null;
+                    
+                    // Vérifier si l'élève a déjà soumis ce devoir
+                    const hasSubmitted = homework.submissions && homework.submissions.some(
+                        submission => submission.studentMatricule === currentStudent.matricule
+                    );
+                    
+                    // Compter seulement les devoirs non rendus et non expirés
+                    if (!hasSubmitted && dueDate && dueDate >= now) {
+                        pendingCount++;
+                    }
+                });
+                
+                document.getElementById('homework-count').textContent = pendingCount;
+                
+                // Colorer selon le nombre de devoirs
+                const countElement = document.getElementById('homework-count');
+                if (pendingCount === 0) {
+                    countElement.style.color = 'var(--success)';
+                } else if (pendingCount <= 3) {
+                    countElement.style.color = 'var(--warning)';
+                } else {
+                    countElement.style.color = 'var(--danger)';
+                }
+                
+            } catch (error) {
+                console.error('Erreur comptage devoirs:', error);
+                document.getElementById('homework-count').textContent = '0';
+            }
+        }
+
+        async function showNextClass() {
+            try {
+                const scheduleQuery = query(
+                    collection(db, 'schedules'), 
+                    where('class', '==', currentStudent.class)
+                );
+                const scheduleSnap = await getDocs(scheduleQuery);
+
+                if (scheduleSnap.empty) {
+                    document.getElementById('next-class').textContent = 'Aucun cours';
+                    return;
+                }
+                
+                const now = new Date();
+                const today = now.getDay(); // 0 = Dimanche, 1 = Lundi, etc.
+                const currentTime = now.getHours() * 60 + now.getMinutes();
+                
+                const daysMap = {
+                    'Lundi': 1,
+                    'Mardi': 2,
+                    'Mercredi': 3,
+                    'Jeudi': 4,
+                    'Vendredi': 5,
+                    'Samedi': 6
+                };
+                
+                let nextClass = null;
+                let minTimeDiff = Infinity;
+                
+                scheduleSnap.forEach(doc => {
+                    const session = doc.data();
+                    const sessionDay = daysMap[session.day];
+                    const sessionStart = session.startTime;
+                    
+                    if (sessionStart) {
+                        const [hours, minutes] = sessionStart.split(':').map(Number);
+                        const sessionStartMinutes = hours * 60 + minutes;
+                        
+                        let timeDiff;
+                        if (sessionDay > today) {
+                            timeDiff = (sessionDay - today) * 24 * 60 + sessionStartMinutes;
+                        } else if (sessionDay === today && sessionStartMinutes > currentTime) {
+                            timeDiff = sessionStartMinutes - currentTime;
+                        } else {
+                            return;
+                        }
+                        
+                        if (timeDiff < minTimeDiff) {
+                            minTimeDiff = timeDiff;
+                            nextClass = session;
+                        }
+                    }
+                });
+                
+                if (nextClass) {
+                    document.getElementById('next-class').textContent = `${nextClass.subject} (${nextClass.startTime})`;
+                } else {
+                    document.getElementById('next-class').textContent = 'Aucun cours';
+                }
+                
+            } catch (error) {
+                console.error('Erreur prochain cours:', error);
+                document.getElementById('next-class').textContent = 'N/A';
+            }
+        }
+
+        // --- Changement de mot de passe ---
+        document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const currentPassword = document.getElementById('current-password').value;
+            const newPassword = document.getElementById('new-password').value;
+            const confirmNewPassword = document.getElementById('confirm-new-password').value;
+            
+            if (newPassword !== confirmNewPassword) {
+                showAlert('Les nouveaux mots de passe ne correspondent pas', 'error');
+                return;
+            }
+            
+            if (newPassword.length < 6) {
+                showAlert('Le nouveau mot de passe doit contenir au moins 6 caractères', 'error');
+                return;
+            }
+            
+            try {
+                const user = auth.currentUser;
+                await updatePassword(user, newPassword);
+                showAlert('Mot de passe changé avec succès', 'success');
+                document.getElementById('change-password-form').reset();
+            } catch (error) {
+                showAlert('Erreur lors du changement de mot de passe: ' + error.message, 'error');
+            }
+        });
+
+        // --- Fonctions utilitaires ---
+        function getGradeClass(grade) {
+            if (grade >= 15) return 'grade-excellent';
+            if (grade >= 12) return 'grade-good';
+            if (grade >= 10) return 'grade-average';
+            return 'grade-poor';
+        }
+
+        function getOptionName(optionCode) {
+            const options = {
+                'SC': 'Scientifique',
+                'LT': 'Littéraire',
+                'CM': 'Commerciale'
+            };
+            return options[optionCode] || optionCode;
+        }
+
+        function showAlert(message, type = 'info') {
+            const alertBox = document.getElementById('global-alert');
+            alertBox.textContent = message;
+            alertBox.className = `alert alert-${type}`;
+            alertBox.classList.remove('hidden');
+            setTimeout(() => alertBox.classList.add('hidden'), 6000);
+        }
+
+        function showLoginAlert(message, type = 'info') {
+            const alertBox = document.getElementById('login-alert');
+            alertBox.textContent = message;
+            alertBox.className = `alert alert-${type}`;
+            alertBox.classList.remove('hidden');
+            setTimeout(() => alertBox.classList.add('hidden'), 6000);
+        }
+
+        // --- Navigation ---
+        document.querySelectorAll('.nav-menu a').forEach(link => {
+            link.addEventListener('click', e => {
+                e.preventDefault();
+                const page = link.dataset.page;
+                
+                // Marquer les notifications comme lues
+                markNotificationsAsRead(page);
+                
+                // Fermer le menu sur mobile
+                if (window.innerWidth <= 768) {
+                    document.querySelector('.sidebar').classList.add('collapsed');
+                    document.querySelector('.main-content').classList.add('full-width');
+                }
+                
+                // Navigation
+                document.querySelectorAll('.nav-menu a, .page').forEach(el => el.classList.remove('active'));
+                link.classList.add('active');
+                document.getElementById(page + '-page').classList.add('active');
+                document.getElementById('page-title').textContent = link.textContent;
+                
+                // Recharger les données si nécessaire
+                if (page === 'dashboard') {
+                    loadDashboardData();
+                } else if (page === 'grades') {
+                    loadGradesTable();
+                } else if (page === 'homework') {
+                    loadPendingHomework();
+                } else if (page === 'schedule') {
+                    loadScheduleData();
+                } else if (page === 'timetable') {
+                    loadTimetable();
+                }
+            });
+        });
+  // Gestionnaire PWA - Installation et mises à jour
+class PWAHandler {
+  constructor() {
+    this.deferredPrompt = null;
+    this.updateAvailable = false;
+    this.registration = null;
+    this.init();
+  }
+
+  async init() {
+    // Vérifier si le service worker est supporté
+    if ('serviceWorker' in navigator) {
+      try {
+        // Enregistrer le service worker
+        this.registration = await navigator.serviceWorker.register('sw.js');
+        console.log('✅ Service Worker enregistré avec succès');
+
+        // Écouter les mises à jour
+        this.setupUpdateListener();
+        
+        // Vérifier la version actuelle
+        await this.checkVersion();
+      } catch (error) {
+        console.error('❌ Erreur enregistrement Service Worker:', error);
+      }
+    }
+
+    // Gestion de l'installation
+    this.setupInstallPrompt();
+  }
+
+  setupInstallPrompt() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+      this.showInstallButton();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      console.log('✅ PWA installée avec succès');
+      this.deferredPrompt = null;
+      this.hideInstallButton();
+      this.showAlert('✅ Application installée avec succès!', 'success');
+    });
+  }
+
+  setupUpdateListener() {
+    if (this.registration) {
+      this.registration.addEventListener('updatefound', () => {
+        const newWorker = this.registration.installing;
+        
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            // Nouvelle version disponible
+            this.updateAvailable = true;
+            this.showUpdateNotification();
+          }
+        });
+      });
+    }
+
+    // Vérifier les mises à jour périodiquement
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      console.log('🔄 Contrôleur du Service Worker changé - rechargement');
+      window.location.reload();
+    });
+  }
+
+  showInstallButton() {
+    // Créer ou afficher le bouton d'installation
+    let installBtn = document.getElementById('pwa-install-btn');
+    
+    if (!installBtn) {
+      installBtn = document.createElement('button');
+      installBtn.id = 'pwa-install-btn';
+      installBtn.innerHTML = '<i class="fas fa-download"></i> Installer l\'app';
+      installBtn.className = 'btn btn-success';
+      installBtn.style.position = 'fixed';
+      installBtn.style.bottom = '20px';
+      installBtn.style.right = '20px';
+      installBtn.style.zIndex = '10000';
+      installBtn.onclick = () => this.installApp();
+      
+      document.body.appendChild(installBtn);
+    }
+    
+    installBtn.style.display = 'block';
+  }
+
+  hideInstallButton() {
+    const installBtn = document.getElementById('pwa-install-btn');
+    if (installBtn) {
+      installBtn.style.display = 'none';
+    }
+  }
+
+  async installApp() {
+    if (this.deferredPrompt) {
+      this.deferredPrompt.prompt();
+      const { outcome } = await this.deferredPrompt.userChoice;
+      
+      if (outcome === 'accepted') {
+        console.log('✅ Utilisateur a accepté l\'installation');
+      } else {
+        console.log('❌ Utilisateur a refusé l\'installation');
+      }
+      
+      this.deferredPrompt = null;
+      this.hideInstallButton();
+    }
+  }
+
+  showUpdateNotification() {
+    // Créer la notification de mise à jour
+    const updateNotification = document.createElement('div');
+    updateNotification.id = 'pwa-update-notification';
+    updateNotification.innerHTML = `
+      <div style="
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: var(--warning);
+        color: white;
+        padding: 15px 20px;
+        border-radius: 8px;
+        box-shadow: var(--shadow-lg);
+        z-index: 10000;
+        max-width: 300px;
+        animation: slideInRight 0.5s ease;
+      ">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+          <i class="fas fa-sync-alt" style="font-size: 1.2rem;"></i>
+          <strong>Mise à jour disponible</strong>
+        </div>
+        <p style="margin: 0 0 10px 0; font-size: 0.9rem;">
+          Une nouvelle version de TheoVêt est disponible.
+        </p>
+        <div style="display: flex; gap: 10px;">
+          <button onclick="pwaHandler.updateApp()" class="btn btn-sm btn-success">
+            <i class="fas fa-download"></i> Télécharger
+          </button>
+          <button onclick="pwaHandler.hideUpdateNotification()" class="btn btn-sm btn-light">
+            Plus tard
+          </button>
+        </div>
+      </div>
+    `;
+    
+    document.body.appendChild(updateNotification);
+  }
+
+  hideUpdateNotification() {
+    const notification = document.getElementById('pwa-update-notification');
+    if (notification) {
+      notification.remove();
+    }
+  }
+
+  async updateApp() {
+    if (this.registration && this.registration.waiting) {
+      // Envoyer un message au service worker pour sauter l'attente
+      this.registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      
+      this.showAlert('🔄 Mise à jour en cours...', 'info');
+      this.hideUpdateNotification();
+      
+      // Recharger la page après un court délai
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
+    }
+  }
+
+  async checkVersion() {
+    if (this.registration && this.registration.active) {
+      this.registration.active.postMessage({ type: 'GET_VERSION' });
+    }
+  }
+
+  showAlert(message, type = 'info') {
+    // Utiliser votre système d'alerte existant
+    if (typeof showAlert === 'function') {
+      showAlert(message, type);
+    } else {
+      console.log(`${type.toUpperCase()}: ${message}`);
+    }
+  }
+
+  // Vérifier la connexion
+  checkConnection() {
+    if (!navigator.onLine) {
+      this.showAlert('🌐 Mode hors ligne activé', 'warning');
+    }
+
+    window.addEventListener('online', () => {
+      this.showAlert('✅ Connexion rétablie', 'success');
+    });
+
+    window.addEventListener('offline', () => {
+      this.showAlert('⚠️ Mode hors ligne', 'warning');
+    });
+  }
+}
+
+// Initialiser le gestionnaire PWA
+let pwaHandler;
+
+document.addEventListener('DOMContentLoaded', () => {
+  pwaHandler = new PWAHandler();
+  pwaHandler.checkConnection();
+});
+
+  </script>
+</body>
+</html> 
